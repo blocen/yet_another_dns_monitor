@@ -1,0 +1,30 @@
+# Copy to config.toml (git-ignored) and adjust. Every key can also be set as an
+# environment variable DNSMON_<KEY>, e.g. DNSMON_EMAIL_TO=you@example.com.
+# The domain is usually passed on the command line: python3 -m dnsmon check example.com
+
+# data_dir = "data"                 # one SQLite file per domain: data/<domain>.sqlite3
+# resolver = "doh"                  # "doh" (DNS over HTTPS) or "udp" (needs dnspython + port 53)
+# doh_url = "https://dns.google/resolve"
+
+# discover_subdomains = true
+# use_crtsh = true
+# extra_subdomains = "vpn,shop"     # names you know exist but are not guessable
+# dkim_selectors = "myselector"     # DKIM selectors your mail provider uses
+
+# ignore_names = "_acme-challenge"  # changes here are stored but not alerted
+# ignore_types = ""                 # e.g. "DNSKEY"
+
+# ntfy_server = "https://ntfy.sh"
+# ntfy_topic = ""                   # default: dns_<domain>_monitor (dots become _)
+
+# email_to = "you@example.com"
+# email_via = "ntfy"                # "ntfy" = ntfy.sh forwards the alert by e-mail, no account needed
+#                                   # "smtp" = your own mail server (password via DNSMON_SMTP_PASSWORD)
+# smtp_host = "smtp.example.com"
+# smtp_port = 587
+# smtp_user = "monitor@example.com"
+# smtp_from = "monitor@example.com"
+
+# web_host = "127.0.0.1"
+# web_port = 8080
+# daily_at = "06:00"                # for `dnsmon daemon`

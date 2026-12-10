@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# dnsmon
+config.toml
+# note: data/*.sqlite3 IS committed on purpose (history store for GitHub Actions)

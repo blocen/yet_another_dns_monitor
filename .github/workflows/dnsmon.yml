@@ -1,0 +1,90 @@
+# Daily DNS check on GitHub Actions + static report on GitHub Pages.
+#
+# - One matrix entry per domain. Each domain has its own SQLite file in data/,
+#   committed back to the repo so history survives between runs.
+# - Alerts go to ntfy topic dns_<domain>_monitor<suffix>. Set the repository
+#   secret NTFY_TOPIC_SUFFIX (e.g. "_x7k2p9q4") so the topic cannot be guessed
+#   from the public repo. Subscribe to e.g. dns_umb_ch_monitor_x7k2p9q4 in the ntfy app.
+# - E-mail is off until the repository variable DNSMON_EMAIL_TO is set.
+# - Pages: Settings > Pages > Source: "GitHub Actions".
+name: dns-monitor
+
+on:
+  schedule:
+    # GitHub cron is UTC only: 07:00 UTC = 08:00 CET (winter) / 09:00 CEST (summer).
+    # GitHub may start scheduled runs late when it is busy.
+    - cron: "0 7 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: dnsmon
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1        # one at a time so the commits do not conflict
+      fail-fast: false
+      matrix:
+        domain:
+          - umb.ch           # add more domains here, one per line
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Check ${{ matrix.domain }}
+        env:
+          DNSMON_NTFY_TOPIC_SUFFIX: ${{ secrets.NTFY_TOPIC_SUFFIX }}
+          DNSMON_EMAIL_TO: ${{ vars.DNSMON_EMAIL_TO }}
+          DNSMON_EMAIL_VIA: ${{ vars.DNSMON_EMAIL_VIA || 'ntfy' }}
+          DNSMON_SMTP_HOST: ${{ vars.DNSMON_SMTP_HOST }}
+          DNSMON_SMTP_USER: ${{ vars.DNSMON_SMTP_USER }}
+          DNSMON_SMTP_FROM: ${{ vars.DNSMON_SMTP_FROM }}
+          DNSMON_SMTP_PASSWORD: ${{ secrets.DNSMON_SMTP_PASSWORD }}
+        run: |
+          set +e
+          python -m dnsmon check "${{ matrix.domain }}"
+          rc=$?
+          # exit 1 = changes found (alert already sent), 2 = check failed (alert sent)
+          [ $rc -eq 2 ] && exit 1 || exit 0
+      - name: Commit database
+        if: always()
+        run: |
+          git config user.name "dnsmon-bot"
+          git config user.email "dnsmon-bot@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet && exit 0
+          git commit -m "dnsmon: ${{ matrix.domain }} $(date -u +%F)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+
+  report:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # includes the commits made by the check job
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m dnsmon report --out site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

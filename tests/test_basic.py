@@ -1,0 +1,55 @@
+import unittest
+from datetime import datetime
+
+from dnsmon.check import diff
+from dnsmon.config import default_topic, load_config, normalize_domain
+from dnsmon.resolver import normalize
+from dnsmon.scheduler import next_run
+
+
+class T(unittest.TestCase):
+    def test_topic(self):
+        self.assertEqual(default_topic("Example.COM."), "dns_example_com_monitor")
+
+    def test_domain(self):
+        self.assertEqual(normalize_domain("https://Example.com/x"), "example.com")
+        with self.assertRaises(ValueError):
+            normalize_domain("not a domain")
+
+    def test_normalize(self):
+        self.assertEqual(normalize("TXT", '"v=spf1 " "-all"'), "v=spf1 -all")
+        self.assertEqual(normalize("MX", "10 MX.Example.com."), "10 mx.example.com")
+        self.assertEqual(normalize("MX", "0 ."), "0 .")
+        self.assertIn("<serial>", normalize("SOA", "a. b. 2024010101 1 2 3 4"))
+
+    def test_diff(self):
+        cfg = load_config("/nonexistent", domain="example.com")
+        prev = {("example.com", "A", "1.1.1.1"), ("_acme-challenge.example.com", "TXT", "x")}
+        cur = {("example.com", "A", "2.2.2.2"), ("_acme-challenge.example.com", "TXT", "y")}
+        d = diff(prev, cur, set(), cfg)
+        self.assertEqual(d, [("added", ("example.com", "A", "2.2.2.2")),
+                             ("removed", ("example.com", "A", "1.1.1.1"))])
+        # failed lookups are not reported as changes
+        self.assertEqual(diff(prev, cur, {("example.com", "A")}, cfg), [])
+
+    def test_cname_followed_dropped(self):
+        from dnsmon.collect import Snapshot, _drop_cname_followed
+        sn = Snapshot("example.com", records={
+            ("autodiscover.example.com", "CNAME", "autodiscover.outlook.com"),
+            ("autodiscover.example.com", "A", "52.96.1.1"),
+            ("example.com", "A", "192.0.2.1")})
+        _drop_cname_followed(sn)
+        self.assertEqual(sn.records, {("autodiscover.example.com", "CNAME", "autodiscover.outlook.com"),
+                                      ("example.com", "A", "192.0.2.1")})
+
+    def test_topic_suffix(self):
+        self.assertEqual(default_topic("umb.ch", "_abc"), "dns_umb_ch_monitor_abc")
+
+    def test_next_run(self):
+        now = datetime(2026, 1, 1, 7, 0)
+        self.assertEqual(next_run("06:00", now), datetime(2026, 1, 2, 6, 0))
+        self.assertEqual(next_run("08:30", now), datetime(2026, 1, 1, 8, 30))
+
+
+if __name__ == "__main__":
+    unittest.main()
