@@ -55,6 +55,38 @@ class T(unittest.TestCase):
                 self.assertEqual(main(["--config", "/nonexistent"] + argv), 0)
             self.assertIn('"domain": "umb.ch"', buf.getvalue())
 
+    def test_partial_run_notifies_without_changes(self):
+        import tempfile
+        from unittest import mock
+        from dnsmon import check
+        from dnsmon.collect import Snapshot
+        recs = {("example.com", "NS", "ns1.example.net"), ("example.com", "A", "192.0.2.1")}
+
+        def fake_collect(errors):
+            def f(cfg, previous_subdomains=None):
+                return Snapshot("example.com", records=set(recs), errors=list(errors))
+            return f
+
+        with tempfile.TemporaryDirectory() as d:
+            cfg = load_config("/nonexistent", domain="example.com")
+            cfg.db_path = f"{d}/t.sqlite3"
+            sent = []
+            fake_notify = lambda cfg, title, body, priority="high": sent.append((title, body, priority)) or ["ok"]
+            with mock.patch.object(check, "notify", fake_notify):
+                with mock.patch.object(check, "collect", fake_collect([])):
+                    check.run_check(cfg)  # baseline
+                    sent.clear()
+                    self.assertEqual(check.run_check(cfg)["status"], "ok")
+                    self.assertEqual(sent, [])  # ok + no changes: silent
+                with mock.patch.object(check, "collect", fake_collect([("crt.sh", "-", "HTTP 502")])):
+                    r = check.run_check(cfg)
+            self.assertEqual(r["status"], "partial")
+            self.assertEqual(r["changes"], [])
+            self.assertEqual(len(sent), 1)
+            self.assertIn("PARTIAL", sent[0][0])
+            self.assertIn("crt.sh -: HTTP 502", sent[0][1])
+            self.assertEqual(sent[0][2], "default")
+
     def test_next_run(self):
         now = datetime(2026, 1, 1, 7, 0)
         self.assertEqual(next_run("06:00", now), datetime(2026, 1, 2, 6, 0))

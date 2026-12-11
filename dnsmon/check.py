@@ -33,6 +33,19 @@ def diff(prev: set[tuple], cur: set[tuple], skip_keys: set[tuple], cfg=None) -> 
     return out
 
 
+def format_errors(errors: list[tuple], max_lines: int = 20) -> str:
+    lines = [f"{n} {t}: {m}" for n, t, m in errors[:max_lines]]
+    if len(errors) > max_lines:
+        lines.append(f"... and {len(errors) - max_lines} more")
+    return "\n".join(lines)
+
+
+def partial_note(errors: list[tuple], carried: int) -> str:
+    return (f"Run was PARTIAL: {len(errors)} lookup{'s' if len(errors) != 1 else ''} failed "
+            f"({carried} record{'s' if carried != 1 else ''} kept from the previous run, not compared):\n"
+            + format_errors(errors))
+
+
 def run_check(cfg, send: bool = True) -> dict:
     if not cfg.domain:
         raise ValueError("no domain configured (set domain in config.toml, DNSMON_DOMAIN or --domain)")
@@ -90,16 +103,25 @@ def run_check(cfg, send: bool = True) -> dict:
         if send and alert:
             title = f"DNS change: {cfg.domain} ({len(alert)} change{'s' if len(alert) != 1 else ''})"
             body = format_changes(cfg.domain, alert)
+            if status == "partial":
+                body += "\n\n" + partial_note(snap.errors, carried)
             results = notify(cfg, title, body)
         elif send and is_baseline:
             title = f"DNS monitor started for {cfg.domain}"
             body = (f"Baseline stored: {len(snap.records)} records, {len(snap.subdomains)} subdomains. "
-                    "From now on you get a message here only when something changes.")
+                    "From now on you get a message here when something changes or a run is incomplete.")
+            if status == "partial":
+                body += "\n\n" + partial_note(snap.errors, carried)
             results = notify(cfg, title, body, priority="default")
         elif send and status == "failed":
             title = f"DNS monitor FAILED for {cfg.domain}"
-            body = "\n".join(f"{n} {t}: {m}" for n, t, m in snap.errors[:20])
+            body = format_errors(snap.errors)
             results = notify(cfg, title, body)
+        elif send and status == "partial":
+            title = f"DNS monitor PARTIAL run for {cfg.domain} (no DNS changes)"
+            body = ("No DNS changes in the lookups that worked.\n\n"
+                    + partial_note(snap.errors, carried))
+            results = notify(cfg, title, body, priority="default")
         if results:
             meta["notify"] = results
             store.update_meta(rid, meta)

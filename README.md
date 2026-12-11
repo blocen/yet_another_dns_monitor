@@ -80,6 +80,9 @@ hit the wildcard are dropped.
   over and the error is listed in the run.
 * If the apex NS or SOA lookup fails, the run is marked `failed`, nothing is
   compared, and a failure alert is sent.
+* If only some lookups fail (for example crt.sh is down), the run is `partial`.
+  You get a normal-priority "PARTIAL run" notification listing what failed, even
+  when there are no DNS changes. Change alerts from a partial run include the same list.
 * The SOA serial is ignored by default (`ignore_soa_serial`).
 * `_acme-challenge` changes at each certificate renewal, so it is stored but not
   alerted (`ignore_names`). Add `ignore_types = "DNSKEY"` if key rollovers are noise.
