@@ -91,6 +91,11 @@ def run_check(cfg, send: bool = True) -> dict:
             title = f"DNS change: {cfg.domain} ({len(alert)} change{'s' if len(alert) != 1 else ''})"
             body = format_changes(cfg.domain, alert)
             results = notify(cfg, title, body)
+        elif send and is_baseline:
+            title = f"DNS monitor started for {cfg.domain}"
+            body = (f"Baseline stored: {len(snap.records)} records, {len(snap.subdomains)} subdomains. "
+                    "From now on you get a message here only when something changes.")
+            results = notify(cfg, title, body, priority="default")
         elif send and status == "failed":
             title = f"DNS monitor FAILED for {cfg.domain}"
             body = "\n".join(f"{n} {t}: {m}" for n, t, m in snap.errors[:20])

@@ -126,6 +126,11 @@ One-time setup:
    (free for public repos; private repos need a paid GitHub plan for Pages).
 3. Optional e-mail: repository variable `DNSMON_EMAIL_TO`.
 4. More domains: add a line under `matrix.domain`.
+5. Check your ntfy subscription: Actions > dns-monitor > Run workflow, tick
+   "Also send a test ntfy notification".
+
+Notifications are sent when monitoring starts (baseline), when records change,
+and when a check fails. A run without changes sends nothing.
 
 The Pages report is static: it shows records, change history and runs, but the
 "enter a domain, Check now" form needs the live web UI below.

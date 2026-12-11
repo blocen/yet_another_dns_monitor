@@ -61,16 +61,16 @@ def send_smtp(cfg, subject: str, body: str) -> str:
     return f"smtp ok ({len(to)} recipient(s))"
 
 
-def notify(cfg, title: str, body: str) -> list[str]:
+def notify(cfg, title: str, body: str, priority: str = "high") -> list[str]:
     """Send everything configured. Never raises; returns a list of result strings."""
     results = []
     emails = [a.strip() for a in cfg.email_to.split(",") if a.strip()]
     use_ntfy_mail = emails and cfg.email_via == "ntfy"
     try:
         # ntfy forwards to one address per message
-        results.append(send_ntfy(cfg, title, body, emails[0] if use_ntfy_mail else None))
+        results.append(send_ntfy(cfg, title, body, emails[0] if use_ntfy_mail else None, priority))
         for extra in (emails[1:] if use_ntfy_mail else []):
-            results.append(send_ntfy(cfg, title, body, extra))
+            results.append(send_ntfy(cfg, title, body, extra, priority))
     except Exception as e:  # noqa: BLE001
         log.error("ntfy failed: %s", e)
         results.append(f"ntfy FAILED: {e}")

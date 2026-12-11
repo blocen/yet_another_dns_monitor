@@ -14,7 +14,12 @@ on:
     # GitHub cron is UTC only: 07:00 UTC = 08:00 CET (winter) / 09:00 CEST (summer).
     # GitHub may start scheduled runs late when it is busy.
     - cron: "0 7 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test_notify:
+        description: "Also send a test ntfy notification (to check your subscription)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -40,6 +45,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - name: Test notification
+        if: ${{ inputs.test_notify }}
+        env:
+          DNSMON_NTFY_TOPIC_SUFFIX: ${{ secrets.NTFY_TOPIC_SUFFIX }}
+        run: |
+          python -m dnsmon test-notify --domain "${{ matrix.domain }}"
+          [ -n "$DNSMON_NTFY_TOPIC_SUFFIX" ] && echo "topic: dns_<domain>_monitor + your secret suffix" || echo "WARNING: secret NTFY_TOPIC_SUFFIX not set, topic is the guessable default"
       - name: Check ${{ matrix.domain }}
         env:
           DNSMON_NTFY_TOPIC_SUFFIX: ${{ secrets.NTFY_TOPIC_SUFFIX }}
