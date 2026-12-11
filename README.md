@@ -1,3 +1,5 @@
+[![dns-monitor](https://github.com/blocen/yet_another_dns_monitor/actions/workflows/dnsmon.yml/badge.svg)](https://github.com/blocen/yet_another_dns_monitor/actions/workflows/dnsmon.yml)
+
 # dnsmon: DNS change monitor
 
 Give it a domain. It collects every DNS record it can find (apex, mail
