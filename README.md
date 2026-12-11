@@ -154,8 +154,14 @@ private network (e.g. Tailscale) before exposing it.
 
 ## Data
 
-`data/<domain>.sqlite3`, tables `runs`, `records`, `errors`, `changes`. Every
-run stores the full record set, so any two runs can be compared later.
+* `data/<domain>.sqlite3`: tables `runs`, `records`, `errors`, `changes`. Every
+  run stores the full record set, so any two runs can be compared later.
+* `data/changes.jsonl`: append-only change log, all domains, one JSON line per
+  changed record set: `ts`, `domain`, `run_id`, `name`, `type`, `kind`
+  (`added`, `removed`, `changed`, `discovered`), `old`, `new`, `added`, `removed`.
+  Committed on every run, so git history is a second audit trail. Shown as
+  "Change history" in the Pages report. `dnsmon changelog` prints it,
+  `dnsmon changelog --rebuild` regenerates it from the SQLite files.
 
 ## Tests
 

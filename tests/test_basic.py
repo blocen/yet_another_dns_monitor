@@ -87,6 +87,17 @@ class T(unittest.TestCase):
             self.assertIn("crt.sh -: HTTP 502", sent[0][1])
             self.assertEqual(sent[0][2], "default")
 
+    def test_changelog_entries(self):
+        from dnsmon.changelog import entries
+        prev = {("a.x", "A", "1.1.1.1"), ("b.x", "TXT", "old")}
+        cur = {("a.x", "A", "2.2.2.2"), ("c.x", "A", "3.3.3.3")}
+        ch = [("added", ("a.x", "A", "2.2.2.2")), ("removed", ("a.x", "A", "1.1.1.1")),
+              ("removed", ("b.x", "TXT", "old")), ("discovered", ("c.x", "A", "3.3.3.3"))]
+        got = {(x["name"], x["kind"]): (x["old"], x["new"]) for x in entries("x", 1, "t", ch, prev, cur)}
+        self.assertEqual(got, {("a.x", "changed"): (["1.1.1.1"], ["2.2.2.2"]),
+                               ("b.x", "removed"): (["old"], []),
+                               ("c.x", "discovered"): ([], ["3.3.3.3"])})
+
     def test_next_run(self):
         now = datetime(2026, 1, 1, 7, 0)
         self.assertEqual(next_run("06:00", now), datetime(2026, 1, 2, 6, 0))

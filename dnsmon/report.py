@@ -25,7 +25,7 @@ def _page(title: str, body: str) -> str:
             f"<p class=muted>Generated {e(now())} UTC by dnsmon.</p></body></html>")
 
 
-def _domain_page(store: Store, domain: str, history_runs: int = 365) -> tuple[str, dict]:
+def _domain_page(store: Store, domain: str, log: list[dict], history_runs: int = 365) -> tuple[str, dict]:
     runs = store.runs(domain, history_runs)
     if not runs:
         return _page(domain, f"<p>No runs for {e(domain)} yet.</p>"), {}
@@ -39,18 +39,7 @@ def _domain_page(store: Store, domain: str, history_runs: int = 365) -> tuple[st
 
     # change history
     out.append("<h3>Change history</h3>")
-    rows = []
-    for r in runs:
-        for c in store.changes(r["id"]):
-            rows.append((r, c))
-    if rows:
-        out.append("<table><tr><th>run (UTC)</th><th></th><th>name</th><th>type</th><th>value</th></tr>")
-        for r, c in rows:
-            out.append(f"<tr class={e(c['change'])}><td>{e(r['finished_at'] or '')}</td><td>{SIGN.get(c['change'], '?')}</td>"
-                       f"<td>{e(c['name'])}</td><td>{e(c['rtype'])}</td><td class=v>{e(c['value'])}</td></tr>")
-        out.append("</table><p class=muted>+ added, - removed, ~ first seen via certificate logs (not alerted)</p>")
-    else:
-        out.append("<p>No changes recorded yet.</p>")
+    out.append(_history_table([x for x in log if x.get("domain") == domain], show_domain=False))
 
     # current records
     recs = store.record_rows(last["id"])
@@ -78,7 +67,31 @@ def _domain_page(store: Store, domain: str, history_runs: int = 365) -> tuple[st
     return _page(f"DNS monitor: {domain}", "".join(out)), summary
 
 
-def build(data_dir: str, out_dir: str) -> list[str]:
+def _vals(vs: list[str]) -> str:
+    return "<br>".join(e(v) for v in vs) or "<span class=muted>none</span>"
+
+
+def _history_table(log: list[dict], show_domain: bool, limit: int = 1000) -> str:
+    if not log:
+        return "<p>No changes recorded yet.</p>"
+    rows = sorted(log, key=lambda x: x.get("ts", ""), reverse=True)[:limit]
+    h = ["<table><tr><th>time (UTC)</th>" + ("<th>domain</th>" if show_domain else "")
+         + "<th>change</th><th>name</th><th>type</th><th>old</th><th>new</th></tr>"]
+    for x in rows:
+        kind = x.get("kind", "")
+        cls = {"added": "added", "removed": "removed", "discovered": "discovered"}.get(kind, "")
+        h.append(f"<tr class='{cls}'><td>{e(x.get('ts', ''))}</td>"
+                 + (f"<td><a href='{e(x.get('domain', ''))}.html'>{e(x.get('domain', ''))}</a></td>" if show_domain else "")
+                 + f"<td>{e(kind)}</td><td>{e(x.get('name', ''))}</td><td>{e(x.get('type', ''))}</td>"
+                 f"<td class=v>{_vals(x.get('old', []))}</td><td class=v>{_vals(x.get('new', []))}</td></tr>")
+    h.append("</table><p class=muted>discovered = first seen via certificate logs, not alerted. "
+             "Raw data: <code>data/changes.jsonl</code> in the repository.</p>")
+    return "".join(h)
+
+
+def build(data_dir: str, out_dir: str, changelog_path: str | None = None) -> list[str]:
+    from .changelog import read
+    log = read(changelog_path or Path(data_dir) / "changes.jsonl")
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / ".nojekyll").write_text("")
@@ -87,7 +100,7 @@ def build(data_dir: str, out_dir: str) -> list[str]:
     for d in domains:
         s = Store(str(Path(data_dir) / f"{d}.sqlite3"))
         try:
-            page, summary = _domain_page(s, d)
+            page, summary = _domain_page(s, d, log)
         finally:
             s.close()
         (out / f"{d}.html").write_text(page, encoding="utf-8")
@@ -101,5 +114,7 @@ def build(data_dir: str, out_dir: str) -> list[str]:
     body.append("</table>")
     if not rows:
         body = ["<p>No domains checked yet.</p>"]
+    body.append("<h2>Change history (all domains)</h2>")
+    body.append(_history_table(log, show_domain=True, limit=200))
     (out / "index.html").write_text(_page("DNS monitor", "".join(body)), encoding="utf-8")
     return domains

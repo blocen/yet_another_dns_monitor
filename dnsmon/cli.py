@@ -6,6 +6,7 @@
   python -m dnsmon changes [RUN_ID]         changes of a run (default: latest run with changes)
   python -m dnsmon web    [--host 127.0.0.1] [--port 8080]
   python -m dnsmon daemon [--at 06:00] [--web]   built-in daily scheduler
+  python -m dnsmon changelog [--rebuild]   change log data/changes.jsonl
   python -m dnsmon report [--out site]      static HTML report (GitHub Pages)
   python -m dnsmon test-notify              send a test ntfy push (and e-mail if configured)
   python -m dnsmon config                   print effective configuration
@@ -78,6 +79,9 @@ def main(argv=None):
     d.add_argument("--at", help="local time HH:MM (default from config: daily_at)")
     d.add_argument("--web", action="store_true", help="also serve the web UI")
     d.add_argument("--now", action="store_true", help="run one check immediately at start")
+    cl = sub.add_parser("changelog", help="show data/changes.jsonl (all domains unless --domain)")
+    cl.add_argument("--rebuild", action="store_true", help="regenerate the file from the SQLite files")
+    cl.add_argument("-n", type=int, default=50, help="last N entries")
     rp = sub.add_parser("report", help="write static HTML report for all domains in data_dir")
     rp.add_argument("--out", default="site")
     sub.add_parser("test-notify", help="send a test notification")
@@ -112,9 +116,20 @@ def main(argv=None):
             print(line)
         return 0
 
+    if a.cmd == "changelog":
+        from . import changelog
+        if a.rebuild:
+            n = changelog.rebuild(cfg.data_dir, cfg.changelog)
+            print(f"rebuilt {cfg.changelog}: {n} entries")
+            return 0
+        for e in changelog.read(cfg.changelog, cfg.domain or None)[-a.n:]:
+            print(f"{e['ts']}  {e['domain']}  {e['kind']:<10} {e['name']} {e['type']}: "
+                  f"{', '.join(e['old']) or '-'}  ->  {', '.join(e['new']) or '-'}")
+        return 0
+
     if a.cmd == "report":
         from .report import build
-        doms = build(cfg.data_dir, a.out)
+        doms = build(cfg.data_dir, a.out, cfg.changelog)
         print(f"report for {len(doms)} domain(s) written to {a.out}/")
         return 0
 

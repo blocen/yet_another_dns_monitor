@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 
+from . import changelog
 from .collect import collect
 from .notify import format_changes, notify
 from .storage import Store, now
@@ -98,6 +99,9 @@ def run_check(cfg, send: bool = True) -> dict:
         }
         is_baseline = prev_run is None and status != "failed"
         rid = store.save_run(snap, started, status, changes, is_baseline, meta)
+        if changes:
+            changelog.append(cfg.changelog,
+                             changelog.entries(cfg.domain, rid, now(), changes, prev_records, snap.records))
 
         results = []
         if send and alert:

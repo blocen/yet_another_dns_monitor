@@ -19,6 +19,7 @@ DEFAULTS = {
     # one SQLite file per domain: <data_dir>/<domain>.sqlite3 (db_path overrides)
     "data_dir": str(APP_DIR / "data"),
     "db_path": "",
+    "changelog_path": "",       # default: <data_dir>/changes.jsonl
     # DNS backend: "doh" (DNS over HTTPS via doh_url, works behind HTTP proxies)
     # or "udp" (classic DNS via dnspython, needs port 53 and `pip install dnspython`).
     "resolver": "doh",
@@ -82,6 +83,10 @@ class Config:
         if not self.domain:
             raise ValueError("no domain configured")
         return str(Path(self.data_dir) / f"{self.domain}.sqlite3")
+
+    @property
+    def changelog(self) -> str:
+        return self.changelog_path or str(Path(self.data_dir) / "changes.jsonl")
 
     def for_domain(self, domain: str) -> "Config":
         return Config(values={**self.values, "domain": normalize_domain(domain)})
