@@ -47,12 +47,20 @@ def _print_result(res, as_json):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="dnsmon", description="DNS change monitor")
-    p.add_argument("--config", help="path to config.toml")
-    p.add_argument("--domain", help="domain to monitor (overrides config)")
-    p.add_argument("--db", dest="db_path", help="SQLite file (overrides config)")
-    p.add_argument("-v", "--verbose", action="store_true")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    # global options work before or after the subcommand:
+    # `dnsmon --domain x runs` and `dnsmon runs --domain x`
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--config", default=argparse.SUPPRESS, help="path to config.toml")
+    common.add_argument("--domain", default=argparse.SUPPRESS, help="domain to monitor (overrides config)")
+    common.add_argument("--db", dest="db_path", default=argparse.SUPPRESS, help="SQLite file (overrides config)")
+    common.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
+    p = argparse.ArgumentParser(prog="dnsmon", description="DNS change monitor", parents=[common])
+    _sub = p.add_subparsers(dest="cmd", required=True)
+
+    class _Sub:
+        def add_parser(self, *a, **k):
+            return _sub.add_parser(*a, parents=[common], **k)
+    sub = _Sub()
     c = sub.add_parser("check", help="run one check now")
     c.add_argument("target", nargs="?", metavar="DOMAIN", help="domain (same as --domain)")
     c.add_argument("--no-notify", action="store_true")
@@ -75,6 +83,9 @@ def main(argv=None):
     sub.add_parser("test-notify", help="send a test notification")
     sub.add_parser("config", help="show effective config")
     a = p.parse_args(argv)
+    for k, v in (("config", None), ("domain", None), ("db_path", None), ("verbose", False)):
+        if not hasattr(a, k):
+            setattr(a, k, v)
 
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING,
                         format="%(asctime)s %(levelname)s %(message)s")

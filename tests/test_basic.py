@@ -45,6 +45,16 @@ class T(unittest.TestCase):
     def test_topic_suffix(self):
         self.assertEqual(default_topic("umb.ch", "_abc"), "dns_umb_ch_monitor_abc")
 
+    def test_cli_option_positions(self):
+        import io
+        from contextlib import redirect_stdout
+        from dnsmon.cli import main
+        for argv in (["--domain", "umb.ch", "config"], ["config", "--domain", "umb.ch"]):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(main(["--config", "/nonexistent"] + argv), 0)
+            self.assertIn('"domain": "umb.ch"', buf.getvalue())
+
     def test_next_run(self):
         now = datetime(2026, 1, 1, 7, 0)
         self.assertEqual(next_run("06:00", now), datetime(2026, 1, 2, 6, 0))
