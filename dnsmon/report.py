@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from .storage import Store, now
+from .timefmt import local
 from .web import CSS
 
 e = html.escape
@@ -22,7 +23,7 @@ def _page(title: str, body: str) -> str:
     return (f"<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width'>"
             f"<title>{e(title)}</title><style>{CSS}</style></head><body>"
             f"<h1><a href='index.html' style='color:inherit;text-decoration:none'>DNS monitor</a></h1>{body}"
-            f"<p class=muted>Generated {e(now())} UTC by dnsmon.</p></body></html>")
+            f"<p class=muted>Generated {e(local(now()))} by dnsmon.</p></body></html>")
 
 
 def _domain_page(store: Store, domain: str, log: list[dict], history_runs: int = 365) -> tuple[str, dict]:
@@ -32,7 +33,7 @@ def _domain_page(store: Store, domain: str, log: list[dict], history_runs: int =
     last = runs[0]
     meta = json.loads(last["meta"] or "{}")
     out = [f"<h2>{e(domain)}</h2>",
-           f"<p>Latest run {e(last['finished_at'] or '')} UTC: <b class={e(last['status'])}>{e(last['status'])}</b>, "
+           f"<p>Latest run {e(local(last['finished_at']))}: <b class={e(last['status'])}>{e(last['status'])}</b>, "
            f"{last['n_records']} records, {len(meta.get('subdomains', []))} subdomains. "
            f"Subdomain sources: {e(json.dumps(meta.get('sources', {})))}. "
            f"Wildcard: {e(', '.join(meta.get('wildcard', [])) or 'none')}.</p>"]
@@ -55,9 +56,9 @@ def _domain_page(store: Store, domain: str, log: list[dict], history_runs: int =
             out.append(f"<tr><td>{e(x['name'])}</td><td>{e(x['rtype'])}</td><td class=v>{e(x['message'] or '')}</td></tr>")
         out.append("</table>")
 
-    out.append("<h3>Runs</h3><table><tr><th>#</th><th>finished (UTC)</th><th>status</th><th>records</th><th>errors</th><th>changes</th></tr>")
+    out.append("<h3>Runs</h3><table><tr><th>#</th><th>finished</th><th>status</th><th>records</th><th>errors</th><th>changes</th></tr>")
     for r in runs:
-        out.append(f"<tr><td>{r['id']}</td><td>{e(r['finished_at'] or '')}</td>"
+        out.append(f"<tr><td>{r['id']}</td><td>{e(local(r['finished_at']))}</td>"
                    f"<td class={e(r['status'])}>{e(r['status'])}{' (baseline)' if r['is_baseline'] else ''}</td>"
                    f"<td>{r['n_records']}</td><td>{r['n_errors']}</td><td>{r['n_changes']}</td></tr>")
     out.append("</table>")
@@ -75,12 +76,12 @@ def _history_table(log: list[dict], show_domain: bool, limit: int = 1000) -> str
     if not log:
         return "<p>No changes recorded yet.</p>"
     rows = sorted(log, key=lambda x: x.get("ts", ""), reverse=True)[:limit]
-    h = ["<table><tr><th>time (UTC)</th>" + ("<th>domain</th>" if show_domain else "")
+    h = ["<table><tr><th>time</th>" + ("<th>domain</th>" if show_domain else "")
          + "<th>change</th><th>name</th><th>type</th><th>old</th><th>new</th></tr>"]
     for x in rows:
         kind = x.get("kind", "")
         cls = {"added": "added", "removed": "removed", "discovered": "discovered"}.get(kind, "")
-        h.append(f"<tr class='{cls}'><td>{e(x.get('ts', ''))}</td>"
+        h.append(f"<tr class='{cls}'><td>{e(local(x.get('ts', '')))}</td>"
                  + (f"<td><a href='{e(x.get('domain', ''))}.html'>{e(x.get('domain', ''))}</a></td>" if show_domain else "")
                  + f"<td>{e(kind)}</td><td>{e(x.get('name', ''))}</td><td>{e(x.get('type', ''))}</td>"
                  f"<td class=v>{_vals(x.get('old', []))}</td><td class=v>{_vals(x.get('new', []))}</td></tr>")
@@ -105,12 +106,12 @@ def build(data_dir: str, out_dir: str, changelog_path: str | None = None) -> lis
             s.close()
         (out / f"{d}.html").write_text(page, encoding="utf-8")
         rows.append((d, summary))
-    body = ["<table><tr><th>domain</th><th>latest run (UTC)</th><th>status</th><th>records</th>"
-            "<th>subdomains</th><th>last change (UTC)</th></tr>"]
+    body = ["<table><tr><th>domain</th><th>latest run</th><th>status</th><th>records</th>"
+            "<th>subdomains</th><th>last change</th></tr>"]
     for d, sm in rows:
-        body.append(f"<tr><td><a href='{e(d)}.html'>{e(d)}</a></td><td>{e(sm.get('finished') or '')}</td>"
+        body.append(f"<tr><td><a href='{e(d)}.html'>{e(d)}</a></td><td>{e(local(sm.get('finished')))}</td>"
                     f"<td class={e(sm.get('status', ''))}>{e(sm.get('status', ''))}</td><td>{sm.get('records', '')}</td>"
-                    f"<td>{sm.get('subdomains', '')}</td><td>{e(sm.get('last_change') or 'none')}</td></tr>")
+                    f"<td>{sm.get('subdomains', '')}</td><td>{e(local(sm.get('last_change')) if sm.get('last_change') else 'none')}</td></tr>")
     body.append("</table>")
     if not rows:
         body = ["<p>No domains checked yet.</p>"]

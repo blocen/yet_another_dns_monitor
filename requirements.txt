@@ -1,3 +1,4 @@
 requests>=2.28
+tzdata  # Europe/Zurich time zone data where the OS has none
 # optional: classic DNS over port 53 and AXFR (zone transfer) attempts (resolver = "udp")
 # dnspython>=2.4

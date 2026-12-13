@@ -106,3 +106,11 @@ class T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_local_time_format():
+    from dnsmon.timefmt import local
+    assert local("2026-12-11T00:12:08+00:00") == "11.12.2026 01:12:08 CET"
+    assert local("2026-07-01T00:12:08+00:00") == "01.07.2026 02:12:08 CEST"
+    assert local("2026-12-11T00:12:08") == "11.12.2026 01:12:08 CET"  # naive = UTC
+    assert local("") == "" and local(None)
