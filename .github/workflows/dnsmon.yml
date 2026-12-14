@@ -7,6 +7,9 @@
 #   from the public repo. Subscribe to e.g. dns_umb_ch_monitor_x7k2p9q4 in the ntfy app.
 # - E-mail is off until the repository variable DNSMON_EMAIL_TO is set.
 # - Pages: Settings > Pages > Source: "GitHub Actions".
+# - A push to main that changes code or requirements only rebuilds and redeploys
+#   the report (no DNS check, no notification). Run by hand: Actions >
+#   dns-monitor > Run workflow (does the check too).
 name: dns-monitor
 
 on:
@@ -14,6 +17,12 @@ on:
     # GitHub cron is UTC only: 07:00 UTC = 08:00 CET (winter) / 09:00 CEST (summer).
     # GitHub may start scheduled runs late when it is busy.
     - cron: "0 7 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "dnsmon/**"
+      - "requirements.txt"
+      - ".github/workflows/dnsmon.yml"
   workflow_dispatch:
     inputs:
       test_notify:
@@ -32,6 +41,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name != 'push'   # a code push only redeploys the report
     runs-on: ubuntu-latest
     strategy:
       max-parallel: 1        # one at a time so the commits do not conflict
