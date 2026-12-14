@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 from .check import run_check
 from .config import Config, normalize_domain
 from .storage import Store
+from .timefmt import local
 
 log = logging.getLogger("dnsmon")
 e = html.escape
@@ -106,13 +107,13 @@ def make_handler(cfg: Config):
                     last = runs[0]
                     meta = json.loads(last["meta"] or "{}")
                     out.append(f"<h2>{e(domain)}</h2><p>Latest run <a href='/run/{last['id']}?domain={e(domain)}'>#{last['id']}</a> "
-                               f"at {e(last['finished_at'])} UTC: <b class={e(last['status'])}>{e(last['status'])}</b>, "
+                               f"at {e(local(last['finished_at']))}: <b class={e(last['status'])}>{e(last['status'])}</b>, "
                                f"{last['n_records']} records, {len(meta.get('subdomains', []))} subdomains, "
                                f"{last['n_changes']} changes.</p>")
-                    out.append("<h3>Runs</h3><table><tr><th>#</th><th>finished (UTC)</th><th>status</th><th>records</th><th>errors</th><th>changes</th></tr>")
+                    out.append("<h3>Runs</h3><table><tr><th>#</th><th>finished</th><th>status</th><th>records</th><th>errors</th><th>changes</th></tr>")
                     for r in runs:
                         tag = " (baseline)" if r["is_baseline"] else ""
-                        out.append(f"<tr><td><a href='/run/{r['id']}?domain={e(domain)}'>{r['id']}</a></td><td>{e(r['finished_at'] or '')}</td>"
+                        out.append(f"<tr><td><a href='/run/{r['id']}?domain={e(domain)}'>{r['id']}</a></td><td>{e(local(r['finished_at']))}</td>"
                                    f"<td class={e(r['status'])}>{e(r['status'])}{tag}</td><td>{r['n_records']}</td>"
                                    f"<td>{r['n_errors']}</td><td>{'<b>' if r['n_changes'] else ''}{r['n_changes']}</td></tr>")
                     out.append("</table>")
@@ -130,7 +131,7 @@ def make_handler(cfg: Config):
                 s.close()
                 return self.send(404, page("Not found", "<p>No such run</p>"))
             meta = json.loads(r["meta"] or "{}")
-            out = [f"<h2>Run #{rid}: {e(r['domain'])}</h2><p>{e(r['started_at'])} to {e(r['finished_at'] or '')} UTC, "
+            out = [f"<h2>Run #{rid}: {e(r['domain'])}</h2><p>{e(local(r['started_at']))} to {e(local(r['finished_at']))}, "
                    f"status <b class={e(r['status'])}>{e(r['status'])}</b>{' (baseline)' if r['is_baseline'] else ''}</p>",
                    f"<p class=muted>Subdomain sources: {e(json.dumps(meta.get('sources', {})))}; "
                    f"AXFR: {e(meta.get('axfr', ''))}; wildcard: {e(', '.join(meta.get('wildcard', [])) or 'none')}; "

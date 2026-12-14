@@ -8,6 +8,8 @@ from email.message import EmailMessage
 
 import requests
 
+from .timefmt import local
+
 log = logging.getLogger("dnsmon")
 
 
@@ -64,6 +66,8 @@ def send_smtp(cfg, subject: str, body: str) -> str:
 def notify(cfg, title: str, body: str, priority: str = "high") -> list[str]:
     """Send everything configured. Never raises; returns a list of result strings."""
     results = []
+    # ntfy desktop app shows only the date of receipt, so put the full local time in the text
+    body = f"{local()}\n{body}"
     emails = [a.strip() for a in cfg.email_to.split(",") if a.strip()]
     use_ntfy_mail = emails and cfg.email_via == "ntfy"
     try:
